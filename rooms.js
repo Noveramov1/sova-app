@@ -34,7 +34,39 @@ function addFurniture(){if(!active){say("Create a space first.");templateDialog?
 function itemById(id){return latest().items.find(x=>x.id===id)}
 function renderContents(){if(!contents)return;if(!selected){contents.innerHTML='<p class="sub">Select a cabinet, drawer or other furniture to inspect it.</p>';return}const f=selected;const open=f.open;const ids=ensureItemIds(f);const stored=ids.map(itemById).filter(Boolean);contents.innerHTML='<div class="room-content-head"><strong>'+esc(f.name)+'</strong><span class="room-open-state">'+(open?"OPEN":"CLOSED")+'</span></div>'+(open?'<p class="sub">Stored here · '+stored.length+' items</p>'+(stored.length?stored.map(x=>'<div class="room-item">'+esc(x.name)+' <small style="color:#8a9297">× '+esc(x.qty??1)+'</small></div>').join(""):'<p class="sub">This storage is empty. Add something you own.</p>')+'<form id="roomItemForm" class="room-item-form"><input name="item" required placeholder="Add an inventory item"><button class="btn">Add</button></form>':'<p class="sub">Select this furniture again to open it.</p>');const form=$("#roomItemForm");if(form)form.onsubmit=e=>{e.preventDefault();const name=new FormData(form).get("item").trim();if(!name)return;const d=latest();const item={id:uid(),name,cat:"Other",qty:1,space:roomName(active)+" / "+f.name,status:"Available",expiry:""};d.items.unshift(item);ensureItemIds(f).push(item.id);d.rooms=rooms;localStorage.setItem(KEY,JSON.stringify(d));window.dispatchEvent(new Event("sova-data-updated"));renderContents();render2d();renderSpaceCards();say(name+" added to your inventory and "+f.name+".")}}
 function toggleFurniture(f){f.open=!f.open;selected=f;write();renderContents();if(mode==="2d")render2d();else build3d(active);say(f.open?f.name+" opened.":"Furniture closed.")}
-function render2d(){if(!flat)return;if(!active){flat.innerHTML='<div class="room2d-floor"><div class="room2d-empty">Choose a template with <b>＋ Add a space</b> to create your first room.</div></div>';$("#roomTitle").textContent="Choose a space";return}$("#roomTitle").textContent=roomName(active);const fs=furnitureList(active);const buttons=fs.map((f,i)=>{const col=i%3,row=Math.floor(i/3);const left=12+col*30,top=12+row*29;const count=ensureItemIds(f).length;return '<button type="button" class="room2d-furniture '+(selected?.id===f.id?"selected":"")+'" data-furniture="'+esc(f.id)+'" style="left:'+left+'%;top:'+top+'%;background:'+(f.open?"linear-gradient(145deg,#c7b49a,#9b866c)":"linear-gradient(145deg,#c7b49a,#a88f73)")+'">'+esc(f.name)+'<small>'+(f.open?"OPEN · ":"")+count+' items</small></button>'}).join("");flat.innerHTML='<div class="room2d-floor"><div class="room2d-wall"></div>'+(!fs.length?'<div class="room2d-empty">This custom space is empty.<br>Use <b>＋ Add storage</b> to add furniture.</div>':buttons)+'</div>';flat.querySelectorAll("[data-furniture]").forEach(b=>b.onclick=()=>{const f=fs.find(x=>x.id===b.dataset.furniture);if(f)toggleFurniture(f)})}
+function render2d(){
+ if(!flat)return;
+ if(!active){flat.innerHTML='<div class="room2d-floor"><div class="room2d-empty">Choose a template with <b>＋ Add a space</b> to create your first room.</div></div>';$("#roomTitle").textContent="Choose a space";return}
+ $("#roomTitle").textContent=roomName(active);
+ const fs=furnitureList(active);
+ const buttons=fs.map(f=>{
+   const left=8+((Number(f.x??0)+3.2)/6.4)*76;
+   const top=8+((Number(f.z??0)+2.7)/5.4)*76;
+   const count=ensureItemIds(f).length;
+   return '<button type="button" class="room2d-furniture '+(selected?.id===f.id?"selected":"")+'" data-furniture="'+esc(f.id)+'" style="left:'+Math.max(4,Math.min(82,left))+'%;top:'+Math.max(4,Math.min(82,top))+'%;touch-action:none;background:'+(f.open?"linear-gradient(145deg,#d9c8ae,#a58d70)":"linear-gradient(145deg,#cdb99d,#92785f)")+'">'+esc(f.name)+'<small>'+(f.open?"OPEN · ":"")+count+' items · drag to move</small></button>'
+ }).join("");
+ flat.innerHTML='<div class="room2d-floor"><div class="room2d-wall"></div>'+(!fs.length?'<div class="room2d-empty">This custom space is empty.<br>Use <b>＋ Add storage</b> to add furniture.</div>':buttons)+'</div>';
+ flat.querySelectorAll("[data-furniture]").forEach(b=>{
+   const f=fs.find(x=>x.id===b.dataset.furniture);let startX=0,startY=0,dragged=false;
+   b.addEventListener("pointerdown",e=>{startX=e.clientX;startY=e.clientY;dragged=false;b.setPointerCapture(e.pointerId)});
+   b.addEventListener("pointermove",e=>{
+     if(!b.hasPointerCapture(e.pointerId))return;
+     const dx=e.clientX-startX,dy=e.clientY-startY;
+     if(Math.abs(dx)+Math.abs(dy)>8)dragged=true;
+     if(!dragged)return;
+     const floor=flat.querySelector(".room2d-floor");const rect=floor.getBoundingClientRect();
+     const left=Math.max(2,Math.min(84,(e.clientX-rect.left)/rect.width*100-8));
+     const top=Math.max(2,Math.min(84,(e.clientY-rect.top)/rect.height*100-5));
+     b.style.left=left+"%";b.style.top=top+"%";
+     f.x=-3.2+(left-8)/76*6.4;f.z=-2.7+(top-8)/76*5.4;
+   });
+   b.addEventListener("pointerup",e=>{
+     if(dragged){write();if(mode==="3d")build3d(active);renderSpaceCards();say(f.name+" moved to a new position.");}
+     else toggleFurniture(f);
+   });
+   b.addEventListener("click",e=>e.preventDefault());
+ });
+}
 function setup3d(){if(renderer||!host)return;try{scene=new THREE.Scene();scene.background=new THREE.Color("#e9eceb");camera=new THREE.PerspectiveCamera(42,1,.1,100);camera.position.set(7,6,9);camera.lookAt(0,1,0);renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.replaceChildren(renderer.domElement);renderer.domElement.style.cssText="width:100%;height:100%;display:block;border-radius:16px;touch-action:none";scene.add(new THREE.HemisphereLight(0xffffff,0x87939b,2));const light=new THREE.DirectionalLight(0xfff3df,2.4);light.position.set(4,8,5);light.castShadow=true;light.shadow.mapSize.set(1024,1024);light.shadow.camera.left=-8;light.shadow.camera.right=8;light.shadow.camera.top=8;light.shadow.camera.bottom=-8;scene.add(light);const fill=new THREE.DirectionalLight(0xdce8f2,.65);fill.position.set(-5,4,-3);scene.add(fill);raycaster=new THREE.Raycaster();pointer=new THREE.Vector2();let dragging=false,moved=false,lx=0,ly=0,sx=0,sy=0;renderer.domElement.addEventListener("pointerdown",e=>{dragging=true;moved=false;lx=sx=e.clientX;ly=sy=e.clientY});renderer.domElement.addEventListener("pointermove",e=>{if(!dragging||!group)return;const dx=e.clientX-lx,dy=e.clientY-ly;if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>6)moved=true;group.rotation.y+=dx*.008;camera.position.y=THREE.MathUtils.clamp(camera.position.y-dy*.01,3.5,9);lx=e.clientX;ly=e.clientY});window.addEventListener("pointerup",e=>{if(!dragging)return;dragging=false;if(!moved&&renderer.domElement.contains(e.target))pick3d(e)});resizeObserver=new ResizeObserver(()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()});resizeObserver.observe(host);(function loop(){if(renderer){requestAnimationFrame(loop);renderer.render(scene,camera)}})()}catch(e){host.innerHTML='<div class="room2d-empty">3D view is not available on this browser or device. You can still use the 2D layout.</div>';say("3D could not start. 2D view is still available.")}}
 function mat(color,roughness=.78,metalness=0){return new THREE.MeshStandardMaterial({color,roughness,metalness})}
 function box(parent,w,h,d,material,x,y,z,opts={}){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);mesh.castShadow=opts.cast!==false;mesh.receiveShadow=true;if(opts.fid)mesh.userData.fid=opts.fid;if(opts.door)mesh.userData.door=true;if(opts.drawer)mesh.userData.drawer=true;parent.add(mesh);return mesh}
@@ -65,7 +97,12 @@ function build3d(r){
 function addFurniture3d(f,i){
  const g=new THREE.Group();g.userData.fid=f.id;
  g.position.set(f.x??(-2+(i%3)*2),0,f.z??(-1+Math.floor(i/3)*1.7));
- const wood=mat("#aa9278"),woodLight=mat("#c5ad91"),inside=mat("#786958"),metal=mat("#c6ad7d",.32,.65),dark=mat("#675746");
+ const palette={
+   Bedroom:["#9b8066","#d0b99b"],Kitchen:["#9a9b98","#d8d5cc"],Pantry:["#a88f70","#d7c4a5"],
+   Store:["#777f82","#b6b9b5"],Bathroom:["#b8b8b0","#e0ded5"],Study:["#806c58","#bca58a"]
+ };
+ const finish=palette[active?.template]||palette[roomName(active)]||["#aa9278","#c5ad91"];
+ const wood=mat(finish[0]),woodLight=mat(finish[1]),inside=mat("#786958"),metal=mat("#c6ad7d",.32,.65),dark=mat("#675746");
  const name=String(f.name||"").toLowerCase();
  const isShelf=/shelf|bookcase|rack|organis|shoe/.test(name);
  const isDrawer=/drawer|vanity/.test(name);
