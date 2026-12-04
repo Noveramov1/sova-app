@@ -8,7 +8,7 @@ const $=s=>document.querySelector(s);
 const host=$("#roomCanvas"),flat=$("#room2dCanvas"),picker=$("#roomPicker");
 const contents=$("#furnitureContents"),message=$("#roomMessage"),templateDialog=$("#templateDialog");
 const templates={
- Bedroom:["Wardrobe","Drawer unit","Bedside table","Shoe rack"],
+ Bedroom:["Bed","Wardrobe","Drawer unit","Bedside table","Shoe rack"],
  Kitchen:["Kitchen cabinets","Open shelves","Cupboard","Kitchen drawers"],
  Pantry:["Food shelves","Storage cabinet","Canister shelf","Pantry drawers"],
  Store:["Storage rack","Storage boxes","Tool cabinet","Cleaning supplies cabinet"],
@@ -95,11 +95,6 @@ function build3d(r){
  box(group,.2,.16,7,trimMat,-3.89,.08,0,{cast:false});
  // Room-specific architectural features make each template read as a different place.
  if(isBedroom){
-   const linen=mat("#d8c7b5"),head=mat("#806b59"),pillow=mat("#eee6dc");
-   box(group,2.15,.38,2.65,head,-1.05,.22,-1.35,{cast:false});
-   box(group,2.05,.2,2.45,linen,-1.05,.5,-1.35,{cast:false});
-   box(group,.72,.13,.48,pillow,-1.55,.67,-2.05,{cast:false});
-   box(group,.72,.13,.48,pillow,-.65,.67,-2.05,{cast:false});
    box(group,3.3,.025,2.25,mat("#b6a18b"),.15,.005,.8,{cast:false});
  }else if(isKitchen){
    const counter=mat("#b9b8b0"),top=mat("#e7e4dc"),steel=mat("#9ca7a8",.3,.55);
@@ -157,24 +152,37 @@ function addFurniture3d(f,i){
  const finish=palette[active?.template]||palette[roomName(active)]||["#aa9278","#c5ad91"];
  const wood=mat(finish[0]),woodLight=mat(finish[1]),inside=mat("#786958"),metal=mat("#c6ad7d",.32,.65),dark=mat("#675746");
  const name=String(f.name||"").toLowerCase();
+ const isBed=/^bed$|double bed|single bed|queen bed/.test(name);
  const isShelf=/shelf|bookcase|rack|organis|shoe/.test(name);
  const isDrawer=/drawer|vanity/.test(name);
- const isBed=/bedside/.test(name);
+ const isBedside=/bedside/.test(name);
  const isDesk=/desk/.test(name);
- const width=isBed?.95:isDesk?1.55:1.35, height=isShelf?1.85:isBed?.72:1.65, depth=isShelf?.48:.72;
- // Feet and main carcass.
+ const width=isBed?2.05:isBedside?.95:isDesk?1.55:1.35, height=isBed?.72:isShelf?1.85:isBedside?.72:1.65, depth=isBed?2.65:isShelf?.48:.72;
+ if(isBed){
+   const frame=mat("#806b59"),mattress=mat("#eee8df"),duvet=mat("#b9a7a0"),pillow=mat("#f8f4ed"),leg=mat("#665344");
+   for(const x of [-.88,.88])for(const z of [-1.18,1.18])box(g,.13,.28,.13,leg,x,.14,z,{fid:f.id});
+   box(g,2.05,.38,2.62,frame,0,.42,0,{fid:f.id});
+   box(g,1.98,.2,2.5,mattress,0,.69,.02,{fid:f.id});
+   box(g,2.0,.13,1.65,duvet,0,.83,.42,{fid:f.id});
+   box(g,.82,.13,.48,pillow,-.53,.86,-.88,{fid:f.id});
+   box(g,.82,.13,.48,pillow,.53,.86,-.88,{fid:f.id});
+   box(g,2.15,1.0,.14,frame,0,.7,-1.34,{fid:f.id});
+   for(let side=0;side<2;side++){
+     const front=box(g,.72,.24,.055,woodLight,side?.48:-.48,.31,1.34,{fid:f.id,drawer:true});
+     front.userData.drawerIndex=side;front.userData.closedZ=front.position.z;
+   }
+ }else{
  for(const x of [-width*.39,width*.39])for(const z of [-depth*.37,depth*.37])box(g,.075,.16,.075,dark,x,.08,z,{fid:f.id});
  box(g,width,height-.16,depth,wood,0,.16+(height-.16)/2,0,{fid:f.id});
- // Lighter top, subtle edge detail and inner dark backing.
  box(g,width+.07,.075,depth+.07,woodLight,0,height-.02,0,{fid:f.id});
  box(g,width-.12,height-.26,.025,inside,0,height/2,-depth/2+.018,{fid:f.id});
  if(isShelf){
-   const levels=isBed?1:4;
+   const levels=4;
    for(let j=1;j<=levels;j++)box(g,width-.08,.055,depth-.08,woodLight,0,.18+j*(height-.3)/(levels+1),0,{fid:f.id});
    if(/shoe/.test(name))for(let j=0;j<3;j++)box(g,width-.13,.035,depth-.13,inside,0,.25+j*.43,0,{fid:f.id});
    // Open shelves stay visibly empty until the user stores something.
  }else if(isDrawer){
-   const count=isBed?2:3, drawerH=(height-.28)/count;
+   const count=3, drawerH=(height-.28)/count;
    for(let j=0;j<count;j++){
      const y=.2+drawerH*(j+.5),front=box(g,width-.13,drawerH-.045,.055,woodLight,0,y,depth/2+.025,{fid:f.id,drawer:true});
      const handle=box(g,.23,.035,.045,metal,0,y,depth/2+.067,{fid:f.id,drawer:true});
@@ -199,7 +207,8 @@ function addFurniture3d(f,i){
    }
  }
  // Small toe-kick gives cabinets a built-in furniture finish.
- if(!isShelf)box(g,width-.1,.12,.06,dark,0,.19,depth/2+.015,{fid:f.id});
+ if(!isShelf&&!isBed)box(g,width-.1,.12,.06,dark,0,.19,depth/2+.015,{fid:f.id});
+ }
  group.add(g);g.userData.fid=f.id;
  if(f.open)moveDoor(g,true);
 }
