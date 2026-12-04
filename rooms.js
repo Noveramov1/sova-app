@@ -73,23 +73,76 @@ function box(parent,w,h,d,material,x,y,z,opts={}){const mesh=new THREE.Mesh(new 
 function build3d(r){
  if(!r||!host)return;setup3d();if(!renderer)return;
  if(group)scene.remove(group);group=new THREE.Group();scene.add(group);
- const floorMat=mat("#d8cfc0"),wallMat=mat("#f4f0e8"),trimMat=mat("#d4c6b2"),dark=mat("#81705d"),glass=new THREE.MeshStandardMaterial({color:"#c6dce0",roughness:.22,metalness:.08,transparent:true,opacity:.72});
+ const kind=String(r.template||r.name||"Custom").toLowerCase();
+ const isBedroom=/bedroom/.test(kind),isKitchen=/kitchen/.test(kind),isPantry=/pantry/.test(kind),isStore=/store/.test(kind),isBathroom=/bathroom/.test(kind),isStudy=/study|office/.test(kind);
+ const floorColor=isKitchen?"#c9c8c1":isBathroom?"#c8d0ce":isStore?"#9da09e":isStudy?"#ad987d":isPantry?"#cbb99e":"#d8cfc0";
+ const wallColor=isKitchen?"#e5e4de":isBathroom?"#dce6e4":isStore?"#c7ccca":isStudy?"#e8dfd1":isPantry?"#eee4d2":"#f4f0e8";
+ const trimColor=isBathroom?"#aabdb9":isKitchen?"#b8b8b1":"#d4c6b2";
+ const floorMat=mat(floorColor),wallMat=mat(wallColor),trimMat=mat(trimColor),dark=mat("#81705d");
+ const glass=new THREE.MeshStandardMaterial({color:"#c6dce0",roughness:.22,metalness:.08,transparent:true,opacity:.72});
  box(group,8,.2,7,floorMat,0,-.12,0);
- // Warm floorboards make the room feel like a real interior without heavy textures.
- const plankMat=mat("#c8bba8");
- for(let z=-3.05;z<3.4;z+=.48)box(group,7.92,.012,.012,plankMat,0,-.012,z,{cast:false});
- // Two walls, skirting boards and a simple framed window.
+ if(isBathroom||isKitchen){
+   const grout=mat(isBathroom?"#aebdb9":"#b9b9b2");
+   for(let x=-3.5;x<4;x+=.65)box(group,.012,.012,6.85,grout,x,-.012,0,{cast:false});
+   for(let z=-3;z<3.5;z+=.65)box(group,7.85,.012,.012,grout,0,-.012,z,{cast:false});
+ }else{
+   const plankMat=mat(isStore?"#858b89":"#c8bba8");
+   for(let z=-3.05;z<3.4;z+=.48)box(group,7.92,.012,.012,plankMat,0,-.012,z,{cast:false});
+ }
  box(group,8,3.5,.14,wallMat,0,1.62,-3.5,{cast:false});
  box(group,.14,3.5,7,wallMat,-4,1.62,0,{cast:false});
  box(group,8,.16,.2,trimMat,0,.08,-3.39,{cast:false});
  box(group,.2,.16,7,trimMat,-3.89,.08,0,{cast:false});
- box(group,1.8,1.25,.045,dark,-1.75,2.15,-3.39,{cast:false});
- box(group,1.62,1.08,.035,glass,-1.75,2.15,-3.355,{cast:false});
- box(group,.045,1.15,.05,trimMat,-1.75,2.15,-3.31,{cast:false});
- box(group,1.72,.045,.05,trimMat,-1.75,2.15,-3.31,{cast:false});
- // Soft area rug to ground the furniture visually.
- const rug=box(group,3.15,.025,2.15,mat("#c9c2b5"),.25,.005,.65,{cast:false});
- rug.material.roughness=1;
+ // Room-specific architectural features make each template read as a different place.
+ if(isBedroom){
+   const linen=mat("#d8c7b5"),head=mat("#806b59"),pillow=mat("#eee6dc");
+   box(group,2.15,.38,2.65,head,-1.05,.22,-1.35,{cast:false});
+   box(group,2.05,.2,2.45,linen,-1.05,.5,-1.35,{cast:false});
+   box(group,.72,.13,.48,pillow,-1.55,.67,-2.05,{cast:false});
+   box(group,.72,.13,.48,pillow,-.65,.67,-2.05,{cast:false});
+   box(group,3.3,.025,2.25,mat("#b6a18b"),.15,.005,.8,{cast:false});
+ }else if(isKitchen){
+   const counter=mat("#b9b8b0"),top=mat("#e7e4dc"),steel=mat("#9ca7a8",.3,.55);
+   box(group,2.9,.92,.72,counter,-1.8,.46,-2.35,{cast:false});
+   box(group,2.98,.08,.78,top,-1.8,.96,-2.35,{cast:false});
+   box(group,.72,.035,.42,steel,-1.75,1.015,-2.35,{cast:false});
+   box(group,.95,.9,.72,counter,1.65,.45,-2.35,{cast:false});
+   box(group,1,.08,.78,top,1.65,.92,-2.35,{cast:false});
+ }else if(isPantry){
+   const rack=mat("#8d765e"),shelf=mat("#c9b394");
+   for(let y=.45;y<2.15;y+=.52){
+     box(group,2.8,.07,.48,rack,1.45,y,-2.9,{cast:false});
+     for(let x=.45;x<2.65;x+=.62)box(group,.2,.25,.2,shelf,x,y+.16,-2.85,{cast:false});
+   }
+ }else if(isStore){
+   const frame=mat("#697579",.5,.35),shelf=mat("#aeb5b3");
+   for(let x of [-2.4,0,2.4]){
+     for(let z of [-2.65,-2.2])box(group,.07,2.25,.07,frame,x,1.1,z,{cast:false});
+     for(let y of [.25,.85,1.45,2.05])box(group,2.35,.07,.62,shelf,x,y,-2.4,{cast:false});
+   }
+ }else if(isBathroom){
+   const tile=mat("#b7cbc7"),porcelain=mat("#f1f2ee"),chrome=mat("#aab5b6",.25,.7);
+   for(let x=-3.5;x<3.8;x+=.7)box(group,.012,2.15,.012,trimMat,x,1.2,-3.405,{cast:false});
+   for(let y=.25;y<2.8;y+=.55)box(group,7.85,.012,.012,trimMat,0,y,-3.405,{cast:false});
+   box(group,1.5,.12,.85,porcelain,1.65,.85,-2.25,{cast:false});
+   box(group,1.42,.08,.78,tile,1.65,.96,-2.25,{cast:false});
+   box(group,.07,.25,.07,chrome,1.65,1.12,-2.25,{cast:false});
+ }else if(isStudy){
+   const desk=mat("#806b55"),paper=mat("#e8e3d8"),lamp=mat("#b9a16f",.35,.55);
+   box(group,2.25,.12,.9,desk,1.35,.9,-2.25,{cast:false});
+   for(let x of [.45,2.25])box(group,.09,.85,.09,desk,x,.43,-2.25,{cast:false});
+   box(group,.62,.025,.42,paper,.95,.98,-2.3,{cast:false});
+   box(group,.07,.42,.07,lamp,2.05,1.18,-2.35,{cast:false});
+   box(group,.42,.06,.42,lamp,2.05,1.4,-2.35,{cast:false});
+ }
+ // A window is retained in rooms where it makes sense; bathrooms use a frosted pane.
+ if(!isStore){
+   const frame=mat("#81705d");
+   box(group,1.8,1.25,.045,frame,-1.75,2.15,-3.39,{cast:false});
+   box(group,1.62,1.08,.035,glass,-1.75,2.15,-3.355,{cast:false});
+   box(group,.045,1.15,.05,trimMat,-1.75,2.15,-3.31,{cast:false});
+   box(group,1.72,.045,.05,trimMat,-1.75,2.15,-3.31,{cast:false});
+ }
  furnitureList(r).forEach((f,i)=>addFurniture3d(f,i));
  camera.position.set(8,6.2,10);camera.lookAt(0,1,0);
  $("#roomTitle").textContent=roomName(r);
