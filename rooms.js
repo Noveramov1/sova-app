@@ -25,7 +25,7 @@ function roomName(r){return r?.name||"My space"}
 function furnitureList(r){return Array.isArray(r?.furniture)?r.furniture:[]}
 function ensureItemIds(f){if(!Array.isArray(f.itemIds))f.itemIds=[];return f.itemIds}
 function migrate(){let changed=false;const d=latest();rooms.forEach(r=>furnitureList(r).forEach(f=>{if(!Array.isArray(f.itemIds)){f.itemIds=[];(Array.isArray(f.items)?f.items:[]).forEach(old=>{const item={id:old.id||uid(),name:old.name||"Stored item",cat:"Other",qty:1,space:roomName(r)+" / "+f.name,status:"Available",expiry:""};d.items.push(item);f.itemIds.push(item.id)});changed=true}}));if(changed){d.rooms=rooms;localStorage.setItem(KEY,JSON.stringify(d))}}
-function setMode(next){mode=next;document.querySelectorAll("[data-room-mode]").forEach(b=>b.classList.toggle("active",b.dataset.roomMode===mode));if(flat)flat.style.display=mode==="2d"?"block":"none";if(host)host.style.display=mode==="3d"?"block":"none";$("#roomStageLabel").textContent=mode==="2d"?"2D layout":"3D room";$("#roomHint").textContent=mode==="2d"?"Tap a furniture item to open it and view its contents.":"Drag to rotate · Click furniture to open or close";if(mode==="3d"&&active){setup3d();build3d(active)}else render2d()}
+function setMode(next){mode=next;document.querySelectorAll("[data-room-mode]").forEach(b=>b.classList.toggle("active",b.dataset.roomMode===mode));if(flat)flat.style.display=mode==="2d"?"block":"none";if(host)host.style.display=mode==="3d"?"block":"none";$("#roomStageLabel").textContent=mode==="2d"?"2D layout":"3D room";$("#roomHint").textContent=mode==="2d"?"Tap a furniture item to open it and view its contents.":"Rotate the view · Select furniture to open it and inspect what is stored inside";if(mode==="3d"&&active){setup3d();build3d(active)}else render2d()}
 function renderPicker(){if(!picker)return;picker.innerHTML=rooms.map(r=>'<option value="'+esc(r.id)+'">'+esc(roomName(r))+'</option>').join("");if(active)picker.value=active.id}
 function renderSpaceCards(){const box=$("#spaceCards");if(!box)return;box.innerHTML=rooms.length?rooms.map(r=>'<button type="button" class="card space-open-card" data-open-room="'+esc(r.id)+'"><span class="space-card-icon">⌂</span><h2>'+esc(roomName(r))+'</h2><p>'+furnitureList(r).length+' storage and furniture pieces · '+furnitureList(r).reduce((n,f)=>n+ensureItemIds(f).length,0)+' stored items</p><span class="space-card-open">Open space ↗</span></button>').join(""):'<div class="empty">Your spaces will appear here. Choose a ready-made template to get started.</div>';box.querySelectorAll("[data-open-room]").forEach(b=>b.onclick=()=>selectRoom(b.dataset.openRoom))}
 function selectRoom(id){active=rooms.find(r=>r.id===id)||null;selected=null;renderPicker();if(active){$("#roomTitle").textContent=roomName(active);if(mode==="3d")build3d(active);else render2d();renderContents();say(roomName(active)+" is ready.")}}
@@ -88,16 +88,24 @@ function addFurniture3d(f,i){
    for(let j=0;j<count;j++){
      const y=.2+drawerH*(j+.5),front=box(g,width-.13,drawerH-.045,.055,woodLight,0,y,depth/2+.025,{fid:f.id,drawer:true});
      const handle=box(g,.23,.035,.045,metal,0,y,depth/2+.067,{fid:f.id,drawer:true});
-     front.userData.drawerIndex=j;handle.userData.drawerIndex=j;
+     front.userData.drawerIndex=j;handle.userData.drawerIndex=j;front.userData.closedZ=front.position.z;handle.userData.closedZ=handle.position.z;
    }
  }else{
    // Cabinet interior shelves plus two hinged front doors.
    for(let j=1;j<=2;j++)box(g,width-.16,.045,depth-.1,woodLight,0,.18+j*(height-.35)/3,0,{fid:f.id});
    const doorW=(width-.1)/2;
    for(let side=0;side<2;side++){
-     const door=box(g,doorW-.018,height-.24,.055,woodLight,(side?1:-1)*(doorW/2+.025),height/2,depth/2+.025,{fid:f.id,door:true});
-     door.userData.side=side;
-     box(g,.055,.055,.045,metal,(side?1:-1)*(doorW/2+(side?-.12:.12)),height/2,depth/2+.065,{fid:f.id,door:true});
+     // Each door rotates around its own hinge instead of sliding through the cabinet.
+     const hinge=new THREE.Group();
+     hinge.position.set(side?width/2-.025:-width/2+.025,height/2,depth/2+.025);
+     hinge.userData.fid=f.id;
+     const direction=side?-1:1;
+     const door=box(hinge,doorW-.018,height-.24,.055,woodLight,direction*(doorW-.018)/2,0,0,{fid:f.id});
+     door.userData.doorLeaf=true;
+     box(hinge,.055,.055,.045,metal,direction*(doorW-.15),0,.04,{fid:f.id});
+     hinge.userData.doorHinge=true;
+     hinge.userData.side=side;
+     g.add(hinge);
    }
  }
  // Small toe-kick gives cabinets a built-in furniture finish.
@@ -107,15 +115,14 @@ function addFurniture3d(f,i){
 }
 function moveDoor(g,open){
  g.children.forEach(part=>{
-   if(part.userData.door){
+   if(part.userData.doorHinge){
      const side=part.userData.side||0;
-     part.rotation.y=open?(side?-.95:.95):0;
-     part.position.x=open?(side?.85:-.85)*(part.geometry.parameters?.width||.6)/2:((side?1:-1)*(part.geometry.parameters?.width||.6)/2+.025);
-     part.position.z=open?.12:.72/2+.025;
+     part.rotation.y=open?(side?1.05:-1.05):0;
    }
    if(part.userData.drawer){
      const idx=part.userData.drawerIndex||0;
-     part.position.z=open?.72/2+.32+idx*.025:.72/2+.025;
+     const base=part.userData.closedZ??(part.position.z);
+     part.position.z=open?base+.32+idx*.025:base;
    }
  });
 }
