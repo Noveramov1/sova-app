@@ -29,7 +29,32 @@ function setMode(next){mode=next;document.querySelectorAll("[data-room-mode]").f
 function renderPicker(){if(!picker)return;picker.innerHTML=rooms.map(r=>'<option value="'+esc(r.id)+'">'+esc(roomName(r))+'</option>').join("");if(active)picker.value=active.id}
 function renderSpaceCards(){const box=$("#spaceCards");if(!box)return;box.innerHTML=rooms.length?rooms.map(r=>'<button type="button" class="card space-open-card" data-open-room="'+esc(r.id)+'"><span class="space-card-icon">⌂</span><h2>'+esc(roomName(r))+'</h2><p>'+furnitureList(r).length+' storage and furniture pieces · '+furnitureList(r).reduce((n,f)=>n+ensureItemIds(f).length,0)+' stored items</p><span class="space-card-open">Open space ↗</span></button>').join(""):'<div class="empty">Your spaces will appear here. Choose a ready-made template to get started.</div>';box.querySelectorAll("[data-open-room]").forEach(b=>b.onclick=()=>selectRoom(b.dataset.openRoom))}
 function selectRoom(id){active=rooms.find(r=>r.id===id)||null;selected=null;renderPicker();if(active){$("#roomTitle").textContent=roomName(active);if(mode==="3d")build3d(active);else render2d();renderContents();say(roomName(active)+" is ready.")}}
-function createRoom(type){const name=type==="Custom"?(prompt("Name your custom space:")||"").trim():type;if(!name)return;const furniture=(templates[type]||[]).map((n,i)=>({id:uid(),name:n,x:-2+(i%3)*2,z:-1+Math.floor(i/3)*1.7,open:false,itemIds:[]}));active={id:uid(),name,furniture,template:type,createdAt:new Date().toISOString()};rooms.push(active);selected=null;write();renderPicker();renderSpaceCards();$("#roomTitle").textContent=name;if(mode==="3d")build3d(active);else render2d();renderContents();say(name+" created with empty storage.");if(templateDialog?.open)templateDialog.close()}
+function defaultLayout(type){
+ const layouts={
+  Bedroom:[["Bed",0,.25],["Wardrobe",2.75,-2.25],["Drawer unit",-2.7,-2.25],["Bedside table",-1.55,-.85],["Shoe rack",2.75,1.35]],
+  Kitchen:[["Kitchen cabinets",-2.75,.35],["Open shelves",2.75,-1.85],["Cupboard",2.75,.45],["Kitchen drawers",-2.75,-2.25]],
+  Pantry:[["Food shelves",-2.65,-2.35],["Storage cabinet",-2.65,.1],["Canister shelf",.1,-2.35],["Pantry drawers",2.65,.2]],
+  Store:[["Storage rack",-2.65,-2.3],["Storage boxes",0,.25],["Tool cabinet",2.65,-2.3],["Cleaning supplies cabinet",2.65,1.15]],
+  Bathroom:[["Vanity cabinet",2.55,-2.25],["Wall cabinet",-2.65,-2.25],["Drawer unit",2.55,.25]],
+  Study:[["Desk drawers",1.35,-2.15],["Bookshelf",-2.65,-2.25],["Stationery organiser",1.35,-.9],["Electronics shelf",-2.65,.25]],
+  Custom:[]
+ };
+ return layouts[type]||[];
+}
+function arrangeLegacyRooms(){
+ let changed=false;
+ rooms.forEach(r=>{
+  if(r.layoutVersion>=2)return;
+  const fs=furnitureList(r),layout=defaultLayout(r.template||r.name);
+  if(!layout.length)return;
+  // Only migrate untouched template defaults; preserve furniture a user has already moved.
+  const untouched=fs.every((f,i)=>Math.abs(Number(f.x??(-2+(i%3)*2))-(-2+(i%3)*2))<.02&&Math.abs(Number(f.z??(-1+Math.floor(i/3)*1.7))-(-1+Math.floor(i/3)*1.7))<.02);
+  if(untouched)fs.forEach(f=>{const p=layout.find(v=>v[0].toLowerCase()===String(f.name).toLowerCase());if(p){f.x=p[1];f.z=p[2]}});
+  r.layoutVersion=2;changed=true;
+ });
+ if(changed)write();
+}
+function createRoom(type){const name=type==="Custom"?(prompt("Name your custom space:")||"").trim():type;if(!name)return;const layout=defaultLayout(type);const furniture=(templates[type]||[]).map((n,i)=>{const p=layout.find(v=>v[0]===n)||[n,-2+(i%3)*2,-1+Math.floor(i/3)*1.7];return{id:uid(),name:n,x:p[1],z:p[2],open:false,itemIds:[]}});active={id:uid(),name,furniture,template:type,layoutVersion:2,createdAt:new Date().toISOString()};rooms.push(active);selected=null;write();renderPicker();renderSpaceCards();$("#roomTitle").textContent=name;if(mode==="3d")build3d(active);else render2d();renderContents();say(name+" created with empty storage.");if(templateDialog?.open)templateDialog.close()}
 function addFurniture(){if(!active){say("Create a space first.");templateDialog?.showModal();return}const name=(prompt("What storage or furniture would you like to add?")||"").trim();if(!name)return;const i=active.furniture.length;active.furniture.push({id:uid(),name,x:-2+(i%3)*2,z:-1+Math.floor(i/3)*1.7,open:false,itemIds:[]});write();if(mode==="3d")build3d(active);else render2d();renderSpaceCards();say(name+" added.")}
 function itemById(id){return latest().items.find(x=>x.id===id)}
 function renderContents(){if(!contents)return;if(!selected){contents.innerHTML='<p class="sub">Select a cabinet, drawer or other furniture to inspect it.</p>';return}const f=selected;const open=f.open;const ids=ensureItemIds(f);const stored=ids.map(itemById).filter(Boolean);contents.innerHTML='<div class="room-content-head"><strong>'+esc(f.name)+'</strong><span class="room-open-state">'+(open?"OPEN":"CLOSED")+'</span></div>'+(open?'<p class="sub">Stored here · '+stored.length+' items</p>'+(stored.length?stored.map(x=>'<div class="room-item">'+esc(x.name)+' <small style="color:#8a9297">× '+esc(x.qty??1)+'</small></div>').join(""):'<p class="sub">This storage is empty. Add something you own.</p>')+'<form id="roomItemForm" class="room-item-form"><input name="item" required placeholder="Add an inventory item"><button class="btn">Add</button></form>':'<p class="sub">Select this furniture again to open it.</p>');const form=$("#roomItemForm");if(form)form.onsubmit=e=>{e.preventDefault();const name=new FormData(form).get("item").trim();if(!name)return;const d=latest();const item={id:uid(),name,cat:"Other",qty:1,space:roomName(active)+" / "+f.name,status:"Available",expiry:""};d.items.unshift(item);ensureItemIds(f).push(item.id);d.rooms=rooms;localStorage.setItem(KEY,JSON.stringify(d));window.dispatchEvent(new Event("sova-data-updated"));renderContents();render2d();renderSpaceCards();say(name+" added to your inventory and "+f.name+".")}}
@@ -38,14 +63,18 @@ function render2d(){
  if(!flat)return;
  if(!active){flat.innerHTML='<div class="room2d-floor"><div class="room2d-empty">Choose a template with <b>＋ Add a space</b> to create your first room.</div></div>';$("#roomTitle").textContent="Choose a space";return}
  $("#roomTitle").textContent=roomName(active);
+ const type=String(active.template||active.name||"custom").toLowerCase().replace(/[^a-z]/g,"");
  const fs=furnitureList(active);
  const buttons=fs.map(f=>{
    const left=8+((Number(f.x??0)+3.2)/6.4)*76;
    const top=8+((Number(f.z??0)+2.7)/5.4)*76;
    const count=ensureItemIds(f).length;
-   return '<button type="button" class="room2d-furniture '+(selected?.id===f.id?"selected":"")+'" data-furniture="'+esc(f.id)+'" style="left:'+Math.max(4,Math.min(82,left))+'%;top:'+Math.max(4,Math.min(82,top))+'%;touch-action:none;background:'+(f.open?"linear-gradient(145deg,#d9c8ae,#a58d70)":"linear-gradient(145deg,#cdb99d,#92785f)")+'">'+esc(f.name)+'<small>'+(f.open?"OPEN · ":"")+count+' items · drag to move</small></button>'
+   const name=String(f.name).toLowerCase();
+   const shape=/^bed$/.test(name)?"bed":/wardrobe|cabinet|cupboard/.test(name)?"tall":/desk|table|vanity/.test(name)?"table":/shelf|rack|bookcase/.test(name)?"shelf":"storage";
+   return '<button type="button" class="room2d-furniture '+shape+' '+(selected?.id===f.id?"selected":"")+'" data-furniture="'+esc(f.id)+'" style="left:'+Math.max(2,Math.min(84,left))+'%;top:'+Math.max(2,Math.min(84,top))+'%;touch-action:none">'+(shape==="bed"?' <span class="furniture-icon">▰</span>':'')+esc(f.name)+'<small>'+(f.open?"OPEN · ":"")+count+' stored · drag to move</small></button>'
  }).join("");
- flat.innerHTML='<div class="room2d-floor"><div class="room2d-wall"></div>'+(!fs.length?'<div class="room2d-empty">This custom space is empty.<br>Use <b>＋ Add storage</b> to add furniture.</div>':buttons)+'</div>';
+ const decor=({bedroom:"<div class='plan-rug'></div><div class='plan-window'></div><div class='plan-label'>SLEEPING AREA</div>",kitchen:"<div class='plan-counter'></div><div class='plan-label'>PREP AREA</div>",pantry:"<div class='plan-counter pantry-counter'></div><div class='plan-label'>FOOD STORAGE</div>",store:"<div class='plan-aisle'></div><div class='plan-label'>UTILITY STORAGE</div>",bathroom:"<div class='plan-bath'></div><div class='plan-label'>WASH AREA</div>",study:"<div class='plan-rug study-rug'></div><div class='plan-label'>WORK ZONE</div>"})[type]||"";
+ flat.innerHTML='<div class="room2d-floor room2d-'+type+'"><div class="room2d-wall"></div>'+decor+(!fs.length?'<div class="room2d-empty">This custom space is empty.<br>Use <b>＋ Add storage</b> to add furniture.</div>':buttons)+'</div>';
  flat.querySelectorAll("[data-furniture]").forEach(b=>{
    const f=fs.find(x=>x.id===b.dataset.furniture);let startX=0,startY=0,dragged=false;
    b.addEventListener("pointerdown",e=>{startX=e.clientX;startY=e.clientY;dragged=false;b.setPointerCapture(e.pointerId)});
@@ -233,4 +262,4 @@ $("#addFurnitureBtn")?.addEventListener("click",addFurniture);
 document.querySelectorAll("[data-room-mode]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.roomMode)));
 picker?.addEventListener("change",()=>selectRoom(picker.value));
 $("#roomPhotoInput")?.addEventListener("change",e=>{const files=[...e.target.files];if(files.length)$("#roomPhotoStatus").textContent=files.length+" photo(s) selected. AI room reconstruction will be added in a later stage; photos are not uploaded or analysed yet."});
-migrate();renderPicker();renderSpaceCards();if(active){$("#roomTitle").textContent=roomName(active);render2d();renderContents()}else{render2d();renderContents()}setMode("2d");
+migrate();arrangeLegacyRooms();renderPicker();renderSpaceCards();if(active){$("#roomTitle").textContent=roomName(active);render2d();renderContents()}else{render2d();renderContents()}setMode("2d");
