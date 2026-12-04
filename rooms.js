@@ -250,6 +250,18 @@ function addFurniture3d(f,i){
      front.userData.drawerIndex=side;front.userData.closedZ=front.position.z;
      box(g,.16,.035,.035,metal,side?.48:-.48,.31,1.38,{fid:f.id});
    }
+ }else if(isBedside){
+   const w=.95,h=.72,d=.68;
+   box(g,w,h-.08,d,wood,0,h/2,0,{fid:f.id});
+   box(g,w+.05,.07,d+.05,woodLight,0,h-.02,0,{fid:f.id});
+   for(let j=0;j<2;j++){
+     const y=.23+j*.25,front=box(g,w-.1,.2,.055,woodLight,0,y,d/2+.025,{fid:f.id,drawer:true});
+     const handle=box(g,.14,.025,.035,metal,0,y,d/2+.06,{fid:f.id,drawer:true});
+     front.userData.drawerIndex=j;handle.userData.drawerIndex=j;front.userData.closedZ=front.position.z;handle.userData.closedZ=handle.position.z;
+   }
+   box(g,.34,.035,.3,mat("#e8e2d8"),0,h+.035,0,{fid:f.id});
+   cyl(g,.035,.035,.25,metal,0,h+.17,0,{fid:f.id});
+   cyl(g,.14,.14,.035,mat("#e4d5bd"),0,h+.31,0,{fid:f.id});
  }else if(isDesk){
    const top=mat("#b58e67"),leg=mat("#634c3a"),screen=mat("#202a30",.25,.25),display=mat("#91aeb2",.25,.12);
    for(const x of [-.66,.66])for(const z of [-.27,.27])box(g,.075,.74,.075,leg,x,.37,z,{fid:f.id});
@@ -313,7 +325,7 @@ function addFurniture3d(f,i){
    const w=width,h=height,d=depth;
    box(g,w,h-.12,d,wood,0,(h-.12)/2+.04,0,{fid:f.id});
    box(g,w+.06,.09,d+.06,woodLight,0,h-.015,0,{fid:f.id});
-   if(isKitchenUnit){
+   if(isKitchenUnit&&!isDrawer){
      box(g,w-.12,.045,d-.1,mat("#e7e4dc",.28),0,h+.04,0,{fid:f.id});
      // Cabinet doors and inset panels.
      for(let side=0;side<2;side++){
