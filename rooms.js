@@ -104,140 +104,253 @@ function build3d(r){
  if(group)scene.remove(group);group=new THREE.Group();scene.add(group);
  const kind=String(r.template||r.name||"Custom").toLowerCase();
  const isBedroom=/bedroom/.test(kind),isKitchen=/kitchen/.test(kind),isPantry=/pantry/.test(kind),isStore=/store/.test(kind),isBathroom=/bathroom/.test(kind),isStudy=/study|office/.test(kind);
- const floorColor=isKitchen?"#c9c8c1":isBathroom?"#c8d0ce":isStore?"#9da09e":isStudy?"#ad987d":isPantry?"#cbb99e":"#d8cfc0";
- const wallColor=isKitchen?"#e5e4de":isBathroom?"#dce6e4":isStore?"#c7ccca":isStudy?"#e8dfd1":isPantry?"#eee4d2":"#f4f0e8";
- const trimColor=isBathroom?"#aabdb9":isKitchen?"#b8b8b1":"#d4c6b2";
- const floorMat=mat(floorColor),wallMat=mat(wallColor),trimMat=mat(trimColor),dark=mat("#81705d");
- const glass=new THREE.MeshStandardMaterial({color:"#c6dce0",roughness:.22,metalness:.08,transparent:true,opacity:.72});
+ const floorColor=isKitchen?"#c8c6bd":isBathroom?"#c5d0cd":isStore?"#858b89":isStudy?"#9b826a":isPantry?"#c6ad8c":"#b99f84";
+ const wallColor=isKitchen?"#e5e2d9":isBathroom?"#dce7e4":isStore?"#b9c0be":isStudy?"#e8dfd1":isPantry?"#eee3d0":"#f1ece3";
+ const trimColor=isBathroom?"#a9bfba":isKitchen?"#aaa99f":"#b9a58d";
+ const floorMat=mat(floorColor,.88),wallMat=mat(wallColor,.94),trimMat=mat(trimColor,.72),dark=mat("#766858");
+ const glass=new THREE.MeshPhysicalMaterial({color:"#b9d3d7",roughness:.12,metalness:.05,transparent:true,opacity:.48,transmission:.12});
+ const brass=mat("#b99a62",.32,.65);
+ // Full room shell, floor boards or tile grout, skirting and wall moulding.
  box(group,8,.2,7,floorMat,0,-.12,0);
  if(isBathroom||isKitchen){
-   const grout=mat(isBathroom?"#aebdb9":"#b9b9b2");
-   for(let x=-3.5;x<4;x+=.65)box(group,.012,.012,6.85,grout,x,-.012,0,{cast:false});
-   for(let z=-3;z<3.5;z+=.65)box(group,7.85,.012,.012,grout,0,-.012,z,{cast:false});
+   const grout=mat(isBathroom?"#9fb4b0":"#b0afa8");
+   for(let x=-3.5;x<4;x+=.65)box(group,.014,.012,6.85,grout,x,-.012,0,{cast:false});
+   for(let z=-3;z<3.5;z+=.65)box(group,7.85,.012,.014,grout,0,-.012,z,{cast:false});
  }else{
-   const plankMat=mat(isStore?"#858b89":"#c8bba8");
-   for(let z=-3.05;z<3.4;z+=.48)box(group,7.92,.012,.012,plankMat,0,-.012,z,{cast:false});
+   const plank=mat(isStore?"#777f7d":isBedroom?"#aa896c":"#b79c7e");
+   for(let z=-3.05;z<3.4;z+=.48){
+     box(group,7.92,.014,.012,plank,0,-.012,z,{cast:false});
+     for(let x=-3.2;x<3.5;x+=1.65)box(group,.012,.014,.47,plank,x,-.011,z+.23,{cast:false});
+   }
  }
  box(group,8,3.5,.14,wallMat,0,1.62,-3.5,{cast:false});
  box(group,.14,3.5,7,wallMat,-4,1.62,0,{cast:false});
  box(group,8,.16,.2,trimMat,0,.08,-3.39,{cast:false});
  box(group,.2,.16,7,trimMat,-3.89,.08,0,{cast:false});
- // Room-specific architectural features make each template read as a different place.
+ // Subtle wall panelling and crown trim give the room scale and finish.
+ box(group,8,.09,.19,trimMat,0,3.28,-3.39,{cast:false});
+ box(group,.09,2.35,.025,trimMat,-3.72,1.45,-3.405,{cast:false});
+ box(group,.09,2.35,.025,trimMat,3.72,1.45,-3.405,{cast:false});
  if(isBedroom){
-   box(group,3.3,.025,2.25,mat("#b6a18b"),.15,.005,.8,{cast:false});
+   const rug=mat("#a98b78"),rugEdge=mat("#d8c7b4");
+   box(group,3.15,.035,2.75,rug,.1,.005,.95,{cast:false});
+   box(group,3.22,.018,2.82,rugEdge,.1,.026,.95,{cast:false});
+   // Soft upholstered wall panel behind the head of the bed.
+   box(group,2.65,1.35,.1,mat("#b8a18e"),0,1.05,-3.24,{cast:false});
+   for(let x=-1.1;x<=1.1;x+=.55)box(group,.018,1.2,.012,mat("#d2c0ae"),x,1.05,-3.18,{cast:false});
  }else if(isKitchen){
-   const counter=mat("#b9b8b0"),top=mat("#e7e4dc"),steel=mat("#9ca7a8",.3,.55);
-   box(group,2.9,.92,.72,counter,-1.8,.46,-2.35,{cast:false});
-   box(group,2.98,.08,.78,top,-1.8,.96,-2.35,{cast:false});
-   box(group,.72,.035,.42,steel,-1.75,1.015,-2.35,{cast:false});
-   box(group,.95,.9,.72,counter,1.65,.45,-2.35,{cast:false});
-   box(group,1,.08,.78,top,1.65,.92,-2.35,{cast:false});
+   const counter=mat("#aaa99f",.48),top=mat("#e7e4dc",.3),steel=mat("#9ba8aa",.22,.65),backsplash=mat("#d2d4cf");
+   box(group,3.35,1.0,.72,counter,-1.65,.5,-2.72,{cast:false});
+   box(group,3.42,.09,.8,top,-1.65,1.045,-2.72,{cast:false});
+   box(group,3.35,.72,.035,backsplash,-1.65,1.48,-3.39,{cast:false});
+   // Recessed sink and curved-looking faucet made from low-poly metal parts.
+   box(group,.78,.025,.48,steel,-1.75,1.095,-2.72,{cast:false});
+   cyl(group,.035,.035,.3,steel,-1.35,1.24,-2.94,{cast:false});
+   cyl(group,.035,.035,.28,steel,-1.48,1.36,-2.94,{cast:false}).rotation.z=Math.PI/2;
+   box(group,1.15,.92,.72,counter,1.65,.46,-2.72,{cast:false});
+   box(group,1.22,.09,.8,top,1.65,.965,-2.72,{cast:false});
+   // Hob with four subtle burner rings.
+   for(const x of [1.38,1.9])for(const z of [-2.9,-2.55])cyl(group,.105,.105,.018,dark,x,1.02,z,{cast:false});
  }else if(isPantry){
-   const rack=mat("#8d765e"),shelf=mat("#c9b394");
-   for(let y=.45;y<2.15;y+=.52){
-     box(group,2.8,.07,.48,rack,1.45,y,-2.9,{cast:false});
-     for(let x=.45;x<2.65;x+=.62)box(group,.2,.25,.2,shelf,x,y+.16,-2.85,{cast:false});
-   }
+   const base=mat("#c6ad8c"),edge=mat("#8c7358");
+   box(group,3.2,.08,.55,base,0,.18,-3.02,{cast:false});
+   box(group,3.2,.08,.55,base,0,2.55,-3.02,{cast:false});
+   for(const x of [-1.55,1.55])box(group,.07,2.4,.55,edge,x,1.35,-3.02,{cast:false});
  }else if(isStore){
-   const frame=mat("#697579",.5,.35),shelf=mat("#aeb5b3");
-   for(let x of [-2.4,0,2.4]){
-     for(let z of [-2.65,-2.2])box(group,.07,2.25,.07,frame,x,1.1,z,{cast:false});
-     for(let y of [.25,.85,1.45,2.05])box(group,2.35,.07,.62,shelf,x,y,-2.4,{cast:false});
-   }
+   const frame=mat("#697579",.42,.45),floorMark=mat("#d9dfdc");
+   // Clear central aisle and safety-yellow end markers.
+   box(group,.035,.018,5.6,floorMark,0,-.005,.05,{cast:false});
+   box(group,.08,2.45,.08,brass,-3.72,1.22,-2.7,{cast:false});
+   box(group,.08,2.45,.08,brass,3.72,1.22,-2.7,{cast:false});
  }else if(isBathroom){
-   const tile=mat("#b7cbc7"),porcelain=mat("#f1f2ee"),chrome=mat("#aab5b6",.25,.7);
-   for(let x=-3.5;x<3.8;x+=.7)box(group,.012,2.15,.012,trimMat,x,1.2,-3.405,{cast:false});
-   for(let y=.25;y<2.8;y+=.55)box(group,7.85,.012,.012,trimMat,0,y,-3.405,{cast:false});
-   box(group,1.5,.12,.85,porcelain,1.65,.85,-2.25,{cast:false});
-   box(group,1.42,.08,.78,tile,1.65,.96,-2.25,{cast:false});
-   box(group,.07,.25,.07,chrome,1.65,1.12,-2.25,{cast:false});
+   const porcelain=mat("#f4f5f1",.2),chrome=mat("#aeb9ba",.2,.78),tile=mat("#c6d8d4");
+   // Shower zone with glass screen on the left; vanity remains user-editable furniture.
+   box(group,1.65,.07,1.75,tile,-2.85,.08,-2.15,{cast:false});
+   box(group,.045,2.1,1.72,glass,-2.0,1.1,-2.15,{cast:false});
+   cyl(group,.045,.045,.35,chrome,-3.25,2.55,-2.85,{cast:false});
+   cyl(group,.035,.035,.5,chrome,-3.25,2.35,-2.85,{cast:false}).rotation.x=Math.PI/2;
+   // Toilet silhouette: cistern, bowl and chrome flush detail.
+   box(group,.58,.72,.2,porcelain,-.25,.43,-2.75,{cast:false});
+   cyl(group,.32,.32,.48,porcelain,-.25,.27,-2.48,{cast:false});
+   box(group,.66,.09,.72,mat("#e8ebe7"),-.25,.55,-2.4,{cast:false});
+   box(group,.12,.08,.025,chrome,-.25,.82,-2.85,{cast:false});
+   // Mirror above the vanity zone.
+   box(group,1.35,1.15,.045,mat("#9db2b4",.12,.45),2.55,2.05,-3.39,{cast:false});
+   box(group,1.48,1.28,.06,chrome,2.55,2.05,-3.43,{cast:false});
  }else if(isStudy){
-   const desk=mat("#806b55"),paper=mat("#e8e3d8"),lamp=mat("#b9a16f",.35,.55);
-   box(group,2.25,.12,.9,desk,1.35,.9,-2.25,{cast:false});
-   for(let x of [.45,2.25])box(group,.09,.85,.09,desk,x,.43,-2.25,{cast:false});
-   box(group,.62,.025,.42,paper,.95,.98,-2.3,{cast:false});
-   box(group,.07,.42,.07,lamp,2.05,1.18,-2.35,{cast:false});
-   box(group,.42,.06,.42,lamp,2.05,1.4,-2.35,{cast:false});
+   const trim=mat("#806b55"),lamp=mat("#b99a62",.32,.6);
+   // Built-in wall shelves leave the desk and storage pieces movable.
+   for(let y of [1.15,1.85,2.55]){
+     box(group,1.75,.065,.42,trim,-2.75,y,-3.02,{cast:false});
+     box(group,.055,.65,.42,trim,-3.55,y+.32,-3.02,{cast:false});
+   }
+   box(group,2.2,.025,.8,mat("#b99b7b"),1.2,.008,1.55,{cast:false});
+ }else{
+   // Neutral custom-room finish with a simple wall feature.
+   box(group,2.4,.025,.025,trimColor?trimMat:dark,0,2.4,-3.39,{cast:false});
  }
- // A window is retained in rooms where it makes sense; bathrooms use a frosted pane.
- if(!isStore){
-   const frame=mat("#81705d");
-   box(group,1.8,1.25,.045,frame,-1.75,2.15,-3.39,{cast:false});
-   box(group,1.62,1.08,.035,glass,-1.75,2.15,-3.355,{cast:false});
-   box(group,.045,1.15,.05,trimMat,-1.75,2.15,-3.31,{cast:false});
-   box(group,1.72,.045,.05,trimMat,-1.75,2.15,-3.31,{cast:false});
+ // Window with frame, sill and curtains, except in utility storage rooms.
+ if(!isStore&&!isBathroom){
+   const frame=mat("#776958"),curtain=mat(isBedroom?"#b7a08e":"#d4d0c7");
+   box(group,2.05,1.45,.07,frame,-1.7,2.15,-3.37,{cast:false});
+   box(group,1.82,1.22,.035,glass,-1.7,2.15,-3.315,{cast:false});
+   box(group,.055,1.32,.05,trimMat,-1.7,2.15,-3.27,{cast:false});
+   box(group,1.95,.055,.05,trimMat,-1.7,2.15,-3.27,{cast:false});
+   for(const x of [-2.78,-.62]){
+     box(group,.28,1.55,.09,curtain,x,2.15,-3.22,{cast:false});
+     for(let k=0;k<3;k++)box(group,.035,1.48,.1,mat("#e3d8ca"),x-.09+k*.09,2.15,-3.16,{cast:false});
+   }
+   box(group,2.35,.09,.25,frame,-1.7,1.39,-3.2,{cast:false});
  }
+ // Soft area fill plus room-type-specific warm/cool accents.
+ const glow=new THREE.PointLight(isBathroom?0xdceeff:0xffe6c7,isBedroom?1.1:.7,9);
+ glow.position.set(0,2.8,.4);group.add(glow);
  furnitureList(r).forEach((f,i)=>addFurniture3d(f,i));
  camera.position.set(8,6.2,10);camera.lookAt(0,1,0);
  $("#roomTitle").textContent=roomName(r);
 }
+
+function cyl(parent,rt,rb,h,material,x,y,z,opts={}){const mesh=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,16),material);mesh.position.set(x,y,z);mesh.castShadow=opts.cast!==false;mesh.receiveShadow=true;if(opts.fid)mesh.userData.fid=opts.fid;parent.add(mesh);return mesh}
 function addFurniture3d(f,i){
  const g=new THREE.Group();g.userData.fid=f.id;
  g.position.set(f.x??(-2+(i%3)*2),0,f.z??(-1+Math.floor(i/3)*1.7));
  const palette={
-   Bedroom:["#9b8066","#d0b99b"],Kitchen:["#9a9b98","#d8d5cc"],Pantry:["#a88f70","#d7c4a5"],
-   Store:["#777f82","#b6b9b5"],Bathroom:["#b8b8b0","#e0ded5"],Study:["#806c58","#bca58a"]
+   Bedroom:["#80634f","#c5aa8e"],Kitchen:["#777e7b","#d8d5cc"],Pantry:["#987b5b","#d4bd9b"],
+   Store:["#687478","#aeb6b4"],Bathroom:["#9daaa7","#e0ded5"],Study:["#725b47","#b99b7b"]
  };
- const finish=palette[active?.template]||palette[roomName(active)]||["#aa9278","#c5ad91"];
- const wood=mat(finish[0]),woodLight=mat(finish[1]),inside=mat("#786958"),metal=mat("#c6ad7d",.32,.65),dark=mat("#675746");
+ const finish=palette[active?.template]||palette[roomName(active)]||["#927a62","#c5ad91"];
+ const wood=mat(finish[0],.58),woodLight=mat(finish[1],.5),inside=mat("#62574c"),metal=mat("#bba06c",.28,.72),dark=mat("#594b3d");
  const name=String(f.name||"").toLowerCase();
  const isBed=/^bed$|double bed|single bed|queen bed/.test(name);
+ const isWardrobe=/wardrobe|closet/.test(name);
  const isShelf=/shelf|bookcase|rack|organis|shoe/.test(name);
  const isDrawer=/drawer|vanity/.test(name);
  const isBedside=/bedside/.test(name);
  const isDesk=/desk/.test(name);
- const width=isBed?2.05:isBedside?.95:isDesk?1.55:1.35, height=isBed?.72:isShelf?1.85:isBedside?.72:1.65, depth=isBed?2.65:isShelf?.48:.72;
+ const isKitchenUnit=/kitchen|cupboard/.test(name);
+ const isBathroomUnit=/vanity|wall cabinet/.test(name);
+ const width=isBed?2.05:isBedside?.95:isDesk?1.55:isKitchenUnit?1.65:1.35;
+ const height=isBed?.72:isShelf?1.85:isBedside?.72:isKitchenUnit?.98:1.65;
+ const depth=isBed?2.65:isShelf?.48:isKitchenUnit?.72:.72;
  if(isBed){
-   const frame=mat("#806b59"),mattress=mat("#eee8df"),duvet=mat("#b9a7a0"),pillow=mat("#f8f4ed"),leg=mat("#665344");
+   const frame=mat("#6f5543"),mattress=mat("#f0ece5",.92),duvet=mat("#b7a394",.94),pillow=mat("#fbf8f1",.95),leg=mat("#594638");
    for(const x of [-.88,.88])for(const z of [-1.18,1.18])box(g,.13,.28,.13,leg,x,.14,z,{fid:f.id});
    box(g,2.05,.38,2.62,frame,0,.42,0,{fid:f.id});
    box(g,1.98,.2,2.5,mattress,0,.69,.02,{fid:f.id});
    box(g,2.0,.13,1.65,duvet,0,.83,.42,{fid:f.id});
-   box(g,.82,.13,.48,pillow,-.53,.86,-.88,{fid:f.id});
-   box(g,.82,.13,.48,pillow,.53,.86,-.88,{fid:f.id});
+   box(g,2.0,.035,1.05,mat("#d8c9bd"),0,.91,.68,{fid:f.id});
+   for(const x of [-.53,.53]){
+     box(g,.82,.13,.48,pillow,x,.86,-.88,{fid:f.id});
+     box(g,.72,.035,.39,mat("#e5ddd2"),x,.94,-.88,{fid:f.id});
+   }
    box(g,2.15,1.0,.14,frame,0,.7,-1.34,{fid:f.id});
+   box(g,2.0,.08,.06,mat("#9c8068"),0,1.22,-1.29,{fid:f.id});
    for(let side=0;side<2;side++){
      const front=box(g,.72,.24,.055,woodLight,side?.48:-.48,.31,1.34,{fid:f.id,drawer:true});
      front.userData.drawerIndex=side;front.userData.closedZ=front.position.z;
+     box(g,.16,.035,.035,metal,side?.48:-.48,.31,1.38,{fid:f.id});
    }
- }else{
- for(const x of [-width*.39,width*.39])for(const z of [-depth*.37,depth*.37])box(g,.075,.16,.075,dark,x,.08,z,{fid:f.id});
- box(g,width,height-.16,depth,wood,0,.16+(height-.16)/2,0,{fid:f.id});
- box(g,width+.07,.075,depth+.07,woodLight,0,height-.02,0,{fid:f.id});
- box(g,width-.12,height-.26,.025,inside,0,height/2,-depth/2+.018,{fid:f.id});
- if(isShelf){
-   const levels=4;
-   for(let j=1;j<=levels;j++)box(g,width-.08,.055,depth-.08,woodLight,0,.18+j*(height-.3)/(levels+1),0,{fid:f.id});
-   if(/shoe/.test(name))for(let j=0;j<3;j++)box(g,width-.13,.035,depth-.13,inside,0,.25+j*.43,0,{fid:f.id});
-   // Open shelves stay visibly empty until the user stores something.
- }else if(isDrawer){
-   const count=3, drawerH=(height-.28)/count;
-   for(let j=0;j<count;j++){
-     const y=.2+drawerH*(j+.5),front=box(g,width-.13,drawerH-.045,.055,woodLight,0,y,depth/2+.025,{fid:f.id,drawer:true});
-     const handle=box(g,.23,.035,.045,metal,0,y,depth/2+.067,{fid:f.id,drawer:true});
+ }else if(isDesk){
+   const top=mat("#b58e67"),leg=mat("#634c3a"),screen=mat("#202a30",.25,.25),display=mat("#91aeb2",.25,.12);
+   for(const x of [-.66,.66])for(const z of [-.27,.27])box(g,.075,.74,.075,leg,x,.37,z,{fid:f.id});
+   box(g,1.62,.12,.82,top,0,.78,0,{fid:f.id});
+   box(g,.88,.54,.065,dark,0,1.12,-.25,{fid:f.id});
+   box(g,.78,.43,.025,screen,0,1.12,-.205,{fid:f.id});
+   box(g,.7,.35,.012,display,0,1.12,-.185,{fid:f.id});
+   box(g,.12,.16,.12,metal,0,.91,-.25,{fid:f.id});
+   box(g,.58,.035,.22,mat("#ddd8cf"),0,.87,.22,{fid:f.id});
+   for(let k=0;k<5;k++)box(g,.035,.012,.13,metal,-.22+k*.11,.895,.22,{fid:f.id});
+   // Simple upholstered desk chair, tucked under the front edge.
+   const chair=mat("#777d7c");
+   box(g,.58,.12,.55,dark,0,.43,.95,{fid:f.id});
+   box(g,.58,.62,.12,chair,0,.78,1.18,{fid:f.id});
+   cyl(g,.055,.055,.42,metal,0,.22,.95,{fid:f.id});
+   for(let a=0;a<4;a++){const angle=a*Math.PI/2;box(g,.48,.045,.055,dark,Math.cos(angle)*.22,.035,.95+Math.sin(angle)*.22,{fid:f.id})}
+ }else if(isWardrobe){
+   const w=1.5,h=2.05,d=.72;
+   box(g,w,h,d,wood,0,h/2,0,{fid:f.id});
+   box(g,w-.1,h-.12,.035,inside,0,h/2,-d/2+.025,{fid:f.id});
+   box(g,w-.16,.06,d-.12,woodLight,0,1.02,0,{fid:f.id});
+   cyl(g,.035,.035,w-.22,metal,0,1.72,-.02,{fid:f.id}).rotation.z=Math.PI/2;
+   // Empty hangers and folded-shelf divisions make the wardrobe legible without inventing belongings.
+   for(let x of [-.42,-.14,.14,.42]){
+     const hanger=mat("#c4b28e",.35,.55);
+     box(g,.018,.34,.018,hanger,x,1.45,0,{fid:f.id});
+     box(g,.22,.018,.018,hanger,x,1.28,0,{fid:f.id});
+   }
+   const doorW=.72;
+   for(let side=0;side<2;side++){
+     const hinge=new THREE.Group();hinge.position.set(side?.73:-.73,1.04,d/2+.025);hinge.userData.fid=f.id;hinge.userData.doorHinge=true;hinge.userData.side=side;
+     const dir=side?-1:1;
+     box(hinge,doorW-.02,1.98,.055,woodLight,dir*(doorW-.02)/2,0,0,{fid:f.id});
+     box(hinge,.035,.16,.05,metal,dir*(doorW-.13),0,.045,{fid:f.id});
+     g.add(hinge);
+   }
+ }else if(isBedside){
+   const w=.95,h=.72,d=.68;
+   box(g,w,h-.08,d,wood,0,h/2,0,{fid:f.id});
+   box(g,w+.05,.07,d+.05,woodLight,0,h-.02,0,{fid:f.id});
+   for(let j=0;j<2;j++){
+     const y=.23+j*.25,front=box(g,w-.1,.2,.055,woodLight,0,y,d/2+.025,{fid:f.id,drawer:true});
+     const handle=box(g,.14,.025,.035,metal,0,y,d/2+.06,{fid:f.id,drawer:true});
      front.userData.drawerIndex=j;handle.userData.drawerIndex=j;front.userData.closedZ=front.position.z;handle.userData.closedZ=handle.position.z;
    }
+   box(g,.34,.035,.3,mat("#e8e2d8"),0,h+.035,0,{fid:f.id});
+   cyl(g,.035,.035,.25,metal,0,h+.17,0,{fid:f.id});
+   cyl(g,.14,.14,.035,mat("#e4d5bd"),0,h+.31,0,{fid:f.id});
+ }else if(isDesk===false&&isShelf){
+   const levels=/shoe/.test(name)?3:4;
+   const uprights=mat(finish[0]),board=mat(finish[1]);
+   for(const x of [-.62,.62])box(g,.065,1.84,.42,uprights,x,.94,0,{fid:f.id});
+   for(let j=0;j<=levels;j++){
+     const y=.12+j*(1.72/levels);
+     box(g,1.3,.065,.48,board,0,y,0,{fid:f.id});
+     box(g,1.31,.025,.49,mat("#e0d1bd"),0,y+.04,0,{fid:f.id});
+   }
+   // Small brass shelf brackets and a finished top cap.
+   for(const x of [-.55,.55])for(let j=1;j<levels;j++)box(g,.035,.11,.035,metal,x,.12+j*(1.72/levels),.22,{fid:f.id});
+ }else if(isKitchenUnit||isBathroomUnit||isDrawer){
+   const w=width,h=height,d=depth;
+   box(g,w,h-.12,d,wood,0,(h-.12)/2+.04,0,{fid:f.id});
+   box(g,w+.06,.09,d+.06,woodLight,0,h-.015,0,{fid:f.id});
+   if(isKitchenUnit){
+     box(g,w-.12,.045,d-.1,mat("#e7e4dc",.28),0,h+.04,0,{fid:f.id});
+     // Cabinet doors and inset panels.
+     for(let side=0;side<2;side++){
+       const x=side?(w*.25):-(w*.25);
+       box(g,w*.46,h*.78,.045,woodLight,x,h*.48,d/2+.035,{fid:f.id});
+       box(g,.035,.12,.045,metal,side?w*.42:-w*.42,h*.48,d/2+.07,{fid:f.id});
+     }
+   }else{
+     const count=isDrawer?3:2,drawerH=(h-.2)/count;
+     for(let j=0;j<count;j++){
+       const y=.14+drawerH*(j+.5),front=box(g,w-.12,drawerH-.035,.055,woodLight,0,y,d/2+.025,{fid:f.id,drawer:true});
+       const handle=box(g,.2,.03,.045,metal,0,y,d/2+.065,{fid:f.id,drawer:true});
+       front.userData.drawerIndex=j;handle.userData.drawerIndex=j;front.userData.closedZ=front.position.z;handle.userData.closedZ=handle.position.z;
+     }
+     if(isBathroomUnit){
+       cyl(g,.22,.22,.12,mat("#f2f2ec",.18),0,h+.07,0,{fid:f.id});
+       cyl(g,.025,.025,.24,metal,0,h+.2,-.1,{fid:f.id});
+       box(g,1.25,.8,.045,mat("#9fb3b4",.15,.4),0,h+.58,-.38,{fid:f.id});
+     }
+   }
  }else{
-   // Cabinet interior shelves plus two hinged front doors.
-   for(let j=1;j<=2;j++)box(g,width-.16,.045,depth-.1,woodLight,0,.18+j*(height-.35)/3,0,{fid:f.id});
-   const doorW=(width-.1)/2;
+   const w=width,h=height,d=depth;
+   box(g,w,h-.16,d,wood,0,.16+(h-.16)/2,0,{fid:f.id});
+   box(g,w+.07,.075,d+.07,woodLight,0,h-.02,0,{fid:f.id});
+   box(g,w-.12,h-.26,.025,inside,0,h/2,-d/2+.018,{fid:f.id});
+   for(let j=1;j<=2;j++)box(g,w-.16,.045,d-.1,woodLight,0,.18+j*(h-.35)/3,0,{fid:f.id});
+   const doorW=(w-.1)/2;
    for(let side=0;side<2;side++){
-     // Each door rotates around its own hinge instead of sliding through the cabinet.
-     const hinge=new THREE.Group();
-     hinge.position.set(side?width/2-.025:-width/2+.025,height/2,depth/2+.025);
-     hinge.userData.fid=f.id;
-     const direction=side?-1:1;
-     const door=box(hinge,doorW-.018,height-.24,.055,woodLight,direction*(doorW-.018)/2,0,0,{fid:f.id});
-     door.userData.doorLeaf=true;
-     box(hinge,.055,.055,.045,metal,direction*(doorW-.15),0,.04,{fid:f.id});
-     hinge.userData.doorHinge=true;
-     hinge.userData.side=side;
+     const hinge=new THREE.Group();hinge.position.set(side?w/2-.025:-w/2+.025,h/2,d/2+.025);hinge.userData.fid=f.id;hinge.userData.doorHinge=true;hinge.userData.side=side;
+     const dir=side?-1:1;
+     box(hinge,doorW-.018,h-.24,.055,woodLight,dir*(doorW-.018)/2,0,0,{fid:f.id});
+     box(hinge,.045,.13,.045,metal,dir*(doorW-.14),0,.045,{fid:f.id});
      g.add(hinge);
    }
  }
- // Small toe-kick gives cabinets a built-in furniture finish.
- if(!isShelf&&!isBed)box(g,width-.1,.12,.06,dark,0,.19,depth/2+.015,{fid:f.id});
- }
+ // Finished plinth and subtle side trim.
+ if(!isBed&&!isDesk&&!isWardrobe&&!isShelf)box(g,width-.1,.1,.06,dark,0,.12,depth/2+.015,{fid:f.id});
  group.add(g);g.userData.fid=f.id;
  if(f.open)moveDoor(g,true);
 }
