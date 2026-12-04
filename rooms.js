@@ -36,9 +36,89 @@ function renderContents(){if(!contents)return;if(!selected){contents.innerHTML='
 function toggleFurniture(f){f.open=!f.open;selected=f;write();renderContents();if(mode==="2d")render2d();else build3d(active);say(f.open?f.name+" opened.":"Furniture closed.")}
 function render2d(){if(!flat)return;if(!active){flat.innerHTML='<div class="room2d-floor"><div class="room2d-empty">Choose a template with <b>＋ Add a space</b> to create your first room.</div></div>';$("#roomTitle").textContent="Choose a space";return}$("#roomTitle").textContent=roomName(active);const fs=furnitureList(active);const buttons=fs.map((f,i)=>{const col=i%3,row=Math.floor(i/3);const left=12+col*30,top=12+row*29;const count=ensureItemIds(f).length;return '<button type="button" class="room2d-furniture '+(selected?.id===f.id?"selected":"")+'" data-furniture="'+esc(f.id)+'" style="left:'+left+'%;top:'+top+'%;background:'+(f.open?"linear-gradient(145deg,#c7b49a,#9b866c)":"linear-gradient(145deg,#c7b49a,#a88f73)")+'">'+esc(f.name)+'<small>'+(f.open?"OPEN · ":"")+count+' items</small></button>'}).join("");flat.innerHTML='<div class="room2d-floor"><div class="room2d-wall"></div>'+(!fs.length?'<div class="room2d-empty">This custom space is empty.<br>Use <b>＋ Add storage</b> to add furniture.</div>':buttons)+'</div>';flat.querySelectorAll("[data-furniture]").forEach(b=>b.onclick=()=>{const f=fs.find(x=>x.id===b.dataset.furniture);if(f)toggleFurniture(f)})}
 function setup3d(){if(renderer||!host)return;try{scene=new THREE.Scene();scene.background=new THREE.Color("#e9eceb");camera=new THREE.PerspectiveCamera(42,1,.1,100);camera.position.set(7,6,9);camera.lookAt(0,1,0);renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35));renderer.shadowMap.enabled=true;host.replaceChildren(renderer.domElement);renderer.domElement.style.cssText="width:100%;height:100%;display:block;border-radius:16px;touch-action:none";scene.add(new THREE.HemisphereLight(0xffffff,0x87939b,2));const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(5,9,6);light.castShadow=true;scene.add(light);raycaster=new THREE.Raycaster();pointer=new THREE.Vector2();let dragging=false,lx=0,ly=0;renderer.domElement.addEventListener("pointerdown",e=>{dragging=true;lx=e.clientX;ly=e.clientY;pick3d(e)});window.addEventListener("pointerup",()=>dragging=false);renderer.domElement.addEventListener("pointermove",e=>{if(!dragging||!group)return;group.rotation.y+=(e.clientX-lx)*.008;camera.position.y=THREE.MathUtils.clamp(camera.position.y-(e.clientY-ly)*.01,3.5,9);lx=e.clientX;ly=e.clientY});resizeObserver=new ResizeObserver(()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()});resizeObserver.observe(host);(function loop(){if(renderer){requestAnimationFrame(loop);renderer.render(scene,camera)}})()}catch(e){host.innerHTML='<div class="room2d-empty">3D view is not available on this browser or device. You can still use the 2D layout.</div>';say("3D could not start. 2D view is still available.")}}
-function build3d(r){if(!r||!host)return;setup3d();if(!renderer)return;if(group)scene.remove(group);group=new THREE.Group();scene.add(group);const floor=new THREE.Mesh(new THREE.BoxGeometry(8,.18,7),new THREE.MeshStandardMaterial({color:"#d7d1c5"}));floor.position.y=-.1;floor.receiveShadow=true;group.add(floor);const wallMat=new THREE.MeshStandardMaterial({color:"#f7f4ed",side:THREE.DoubleSide});const back=new THREE.Mesh(new THREE.BoxGeometry(8,3.4,.12),wallMat);back.position.set(0,1.6,-3.5);group.add(back);const side=new THREE.Mesh(new THREE.BoxGeometry(.12,3.4,7),wallMat);side.position.set(-4,1.6,0);group.add(side);furnitureList(r).forEach((f,i)=>addFurniture3d(f,i));camera.position.set(7,6,9);camera.lookAt(0,1,0);$("#roomTitle").textContent=roomName(r)}
-function addFurniture3d(f,i){const g=new THREE.Group();g.userData.fid=f.id;g.position.set(f.x??(-2+(i%3)*2),0,f.z??(-1+Math.floor(i/3)*1.7));const wood=new THREE.MeshStandardMaterial({color:"#aa9278"}),front=new THREE.MeshStandardMaterial({color:"#786958"});const body=new THREE.Mesh(new THREE.BoxGeometry(1.35,1.65,.75),wood);body.position.y=.83;body.castShadow=true;g.add(body);const door=new THREE.Mesh(new THREE.BoxGeometry(1.22,1.48,.06),front);door.position.set(0,.83,.405);door.userData.fid=f.id;door.userData.door=true;g.add(door);const knob=new THREE.Mesh(new THREE.SphereGeometry(.06,12,8),new THREE.MeshStandardMaterial({color:"#d0b47d",metalness:.4}));knob.position.set(.38,.83,.46);knob.userData.fid=f.id;g.add(knob);group.add(g);if(f.open)moveDoor(g,true)}
-function moveDoor(g,open){const door=g.children.find(x=>x.userData.door);if(door){door.rotation.y=open?-.95:0;door.position.x=open?-.58:0;door.position.z=open?.1:.405}}
+function mat(color,roughness=.78,metalness=0){return new THREE.MeshStandardMaterial({color,roughness,metalness})}
+function box(parent,w,h,d,material,x,y,z,opts={}){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);mesh.castShadow=opts.cast!==false;mesh.receiveShadow=true;if(opts.fid)mesh.userData.fid=opts.fid;if(opts.door)mesh.userData.door=true;if(opts.drawer)mesh.userData.drawer=true;parent.add(mesh);return mesh}
+function build3d(r){
+ if(!r||!host)return;setup3d();if(!renderer)return;
+ if(group)scene.remove(group);group=new THREE.Group();scene.add(group);
+ const floorMat=mat("#d8cfc0"),wallMat=mat("#f4f0e8"),trimMat=mat("#d4c6b2"),dark=mat("#81705d"),glass=new THREE.MeshStandardMaterial({color:"#c6dce0",roughness:.22,metalness:.08,transparent:true,opacity:.72});
+ box(group,8,.2,7,floorMat,0,-.12,0);
+ // Warm floorboards make the room feel like a real interior without heavy textures.
+ const plankMat=mat("#c8bba8");
+ for(let z=-3.05;z<3.4;z+=.48)box(group,7.92,.012,.012,plankMat,0,-.012,z,{cast:false});
+ // Two walls, skirting boards and a simple framed window.
+ box(group,8,3.5,.14,wallMat,0,1.62,-3.5,{cast:false});
+ box(group,.14,3.5,7,wallMat,-4,1.62,0,{cast:false});
+ box(group,8,.16,.2,trimMat,0,.08,-3.39,{cast:false});
+ box(group,.2,.16,7,trimMat,-3.89,.08,0,{cast:false});
+ box(group,1.8,1.25,.045,dark,-1.75,2.15,-3.39,{cast:false});
+ box(group,1.62,1.08,.035,glass,-1.75,2.15,-3.355,{cast:false});
+ box(group,.045,1.15,.05,trimMat,-1.75,2.15,-3.31,{cast:false});
+ box(group,1.72,.045,.05,trimMat,-1.75,2.15,-3.31,{cast:false});
+ // Soft area rug to ground the furniture visually.
+ const rug=box(group,3.15,.025,2.15,mat("#c9c2b5"),.25,.005,.65,{cast:false});
+ rug.material.roughness=1;
+ furnitureList(r).forEach((f,i)=>addFurniture3d(f,i));
+ camera.position.set(8,6.2,10);camera.lookAt(0,1,0);
+ $("#roomTitle").textContent=roomName(r);
+}
+function addFurniture3d(f,i){
+ const g=new THREE.Group();g.userData.fid=f.id;
+ g.position.set(f.x??(-2+(i%3)*2),0,f.z??(-1+Math.floor(i/3)*1.7));
+ const wood=mat("#aa9278"),woodLight=mat("#c5ad91"),inside=mat("#786958"),metal=mat("#c6ad7d",.32,.65),dark=mat("#675746");
+ const name=String(f.name||"").toLowerCase();
+ const isShelf=/shelf|bookcase|rack|organis|shoe/.test(name);
+ const isDrawer=/drawer|vanity/.test(name);
+ const isBed=/bedside/.test(name);
+ const isDesk=/desk/.test(name);
+ const width=isBed?.95:isDesk?1.55:1.35, height=isShelf?1.85:isBed?.72:1.65, depth=isShelf?.48:.72;
+ // Feet and main carcass.
+ for(const x of [-width*.39,width*.39])for(const z of [-depth*.37,depth*.37])box(g,.075,.16,.075,dark,x,.08,z,{fid:f.id});
+ box(g,width,height-.16,depth,wood,0,.16+(height-.16)/2,0,{fid:f.id});
+ // Lighter top, subtle edge detail and inner dark backing.
+ box(g,width+.07,.075,depth+.07,woodLight,0,height-.02,0,{fid:f.id});
+ box(g,width-.12,height-.26,.025,inside,0,height/2,-depth/2+.018,{fid:f.id});
+ if(isShelf){
+   const levels=isBed?1:4;
+   for(let j=1;j<=levels;j++)box(g,width-.08,.055,depth-.08,woodLight,0,.18+j*(height-.3)/(levels+1),0,{fid:f.id});
+   if(/shoe/.test(name))for(let j=0;j<3;j++)box(g,width-.13,.035,depth-.13,inside,0,.25+j*.43,0,{fid:f.id});
+   // Open shelves stay visibly empty until the user stores something.
+ }else if(isDrawer){
+   const count=isBed?2:3, drawerH=(height-.28)/count;
+   for(let j=0;j<count;j++){
+     const y=.2+drawerH*(j+.5),front=box(g,width-.13,drawerH-.045,.055,woodLight,0,y,depth/2+.025,{fid:f.id,drawer:true});
+     const handle=box(g,.23,.035,.045,metal,0,y,depth/2+.067,{fid:f.id,drawer:true});
+     front.userData.drawerIndex=j;handle.userData.drawerIndex=j;
+   }
+ }else{
+   // Cabinet interior shelves plus two hinged front doors.
+   for(let j=1;j<=2;j++)box(g,width-.16,.045,depth-.1,woodLight,0,.18+j*(height-.35)/3,0,{fid:f.id});
+   const doorW=(width-.1)/2;
+   for(let side=0;side<2;side++){
+     const door=box(g,doorW-.018,height-.24,.055,woodLight,(side?1:-1)*(doorW/2+.025),height/2,depth/2+.025,{fid:f.id,door:true});
+     door.userData.side=side;
+     box(g,.055,.055,.045,metal,(side?1:-1)*(doorW/2+(side?-.12:.12)),height/2,depth/2+.065,{fid:f.id,door:true});
+   }
+ }
+ // Small toe-kick gives cabinets a built-in furniture finish.
+ if(!isShelf)box(g,width-.1,.12,.06,dark,0,.19,depth/2+.015,{fid:f.id});
+ group.add(g);g.userData.fid=f.id;
+ if(f.open)moveDoor(g,true);
+}
+function moveDoor(g,open){
+ g.children.forEach(part=>{
+   if(part.userData.door){
+     const side=part.userData.side||0;
+     part.rotation.y=open?(side?-.95:.95):0;
+     part.position.x=open?(side?.85:-.85)*(part.geometry.parameters?.width||.6)/2:((side?1:-1)*(part.geometry.parameters?.width||.6)/2+.025);
+     part.position.z=open?.12:.72/2+.025;
+   }
+   if(part.userData.drawer){
+     const idx=part.userData.drawerIndex||0;
+     part.position.z=open?.72/2+.32+idx*.025:.72/2+.025;
+   }
+ });
+}
 function pick3d(e){if(!renderer||!group||!active)return;const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(group.children,true).find(h=>h.object.userData.fid);if(!hit)return;const f=furnitureList(active).find(x=>x.id===hit.object.userData.fid);if(f)toggleFurniture(f)}
 $("#createRoomBtn")?.addEventListener("click",()=>templateDialog?.showModal());
 $("#closeTemplateDialog")?.addEventListener("click",()=>templateDialog?.close());
