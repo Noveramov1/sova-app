@@ -12,8 +12,8 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 window.sovaSupabase = supabase;
 
 const status = document.createElement("span");
-status.textContent = "Cloud connected";
-status.setAttribute("aria-label", "SOVA cloud connection initialized");
+status.textContent = "Cloud setup loaded";
+status.setAttribute("aria-label", "SOVA cloud client loaded; sign-in and sync are not enabled yet");
 status.style.cssText = "display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid #d9e3dc;border-radius:30px;background:#edf3ee;color:#496657;font:600 10px 'DM Sans',sans-serif";
 const top = document.querySelector(".top");
 if (top) top.append(status);
