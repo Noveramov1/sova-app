@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
         messages: [
           {
             role: "system",
-            content: "You are SOVA's household inventory assistant. Identify only what is reasonably visible. Never guess an expiry date. Return valid JSON with keys: item_name (string), category (one of Bedroom, Kitchen, Pantry, Store, Bathroom, Study, Other), suggested_space (string), description (string), expiry_relevant (boolean), expiry_date_visible (string or null), confidence (number from 0 to 1), and notes (string). If uncertain, say so in notes. Do not infer personal traits or identify people.",
+            content: "You are SOVA's household inventory assistant. Identify only what is reasonably visible. Never guess an expiry date. Return valid JSON with keys: item_name (string), category (one of Food, Skincare, Household, School, Clothing, Electronics, Other), suggested_space (string), description (string), expiry_relevant (boolean), expiry_date_visible (string or null), confidence (number from 0 to 1), and notes (string). If uncertain, say so in notes. Do not infer personal traits or identify people.",
           },
           {
             role: "user",
