@@ -110,9 +110,6 @@ async function analyse(file) {
     $ai("sovaAiMessage").textContent = error?.message || "SOVA couldn't analyse that photo. Please try again.";
   }
 }
-document.addEventListener("click", event => {
-  if (event.target.closest("#aiIdentify")) picker.click();
-});
 picker.addEventListener("change", () => {
   const file = picker.files?.[0];
   if (file) analyse(file);
